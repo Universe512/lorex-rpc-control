@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="custom_components/dahua_rpc_control/brand/logo@2x.png" alt="Lorex RPC Control" width="384">
+</p>
+
 # Lorex RPC Control for Home Assistant
 
 Connect a camera directly to Home Assistant over your local network. Each camera gets its own device, settings and login. Frigate and a Lorex cloud account are optional.
