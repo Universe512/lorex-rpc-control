@@ -1,0 +1,142 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "smart_detection": {
+        "state": {
+          "on": "Detected",
+          "off": "Cleared"
+        }
+      }
+    }
+  },
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect your Lorex camera",
+        "description": "Add one camera at a time. Use the camera’s local login on a trusted network. Setup checks the connection without activating lights, audio or the siren.",
+        "data": {
+          "host": "Camera address",
+          "username": "Camera username",
+          "password": "Camera password"
+        },
+        "data_description": {
+          "host": "Enter an IPv4 address or hostname, such as 192.168.1.20 or driveway.local. Include the HTTP port if needed, for example driveway.local:8080.",
+          "username": "Use the account you sign in with on the camera’s web page.",
+          "password": "Your Lorex cloud account and recorder may use different passwords."
+        }
+      },
+      "camera": {
+        "title": "Name your camera",
+        "description": "Connected to **Lorex {model}** at **{host}**. Choose a name and the controls you want. You can change these options later.\n\n{talk_status}",
+        "data": {
+          "name": "Camera name",
+          "white_control": "White light and brightness",
+          "scene_controls": "Scene and image controls",
+          "use_substream": "Use the lower-resolution stream",
+          "standard_talk": "Enhanced Two-Way Talk",
+          "enable_siren": "Siren and duration controls"
+        },
+        "data_description": {
+          "name": "Use a location you will recognize, such as Driveway or Back door.",
+          "white_control": "Add dimming and lighting presets. When disabled, Camera light controls the deterrence spotlight only.",
+          "scene_controls": "Show the scene, day/night image, infrared and Smart Illumination settings.",
+          "use_substream": "Use less bandwidth for Live view. Leave off for the main stream.",
+          "standard_talk": "Keeps the speaker free while you watch. Open Live view with WebRTC in the updated app or an HTTPS browser. Select Start talking and allow microphone access.",
+          "enable_siren": "Expose a siren that you and your automations can activate. Enabling this option is silent."
+        }
+      },
+      "limited": {
+        "title": "Name your camera",
+        "description": "Connected to **Lorex {model}** at **{host}**. We couldn’t read all the lighting and image settings. Those controls start off. You can enable them later after checking camera permissions.\n\n{talk_status}",
+        "data": {
+          "name": "Camera name",
+          "white_control": "White light and brightness",
+          "scene_controls": "Scene and image controls",
+          "use_substream": "Use the lower-resolution stream",
+          "standard_talk": "Enhanced Two-Way Talk",
+          "enable_siren": "Siren and duration controls"
+        },
+        "data_description": {
+          "name": "Use a location you will recognize, such as Driveway or Back door.",
+          "white_control": "Add dimming and lighting presets. When disabled, Camera light controls the deterrence spotlight only.",
+          "scene_controls": "Show the scene, day/night image, infrared and Smart Illumination settings.",
+          "use_substream": "Use less bandwidth for Live view. Leave off for the main stream.",
+          "standard_talk": "Keeps the speaker free while you watch. Open Live view with WebRTC in the updated app or an HTTPS browser. Select Start talking and allow microphone access.",
+          "enable_siren": "Expose a siren that you and your automations can activate. Enabling this option is silent."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "Enter the current local login for **{name}** at **{host}**. Your existing entities and settings will stay in place.",
+        "data": {
+          "username": "Camera username",
+          "password": "Camera password"
+        }
+      },
+      "reconfigure": {
+        "title": "Update camera connection",
+        "description": "**{name}** currently uses **{host}**. Enter its address and local login. Home Assistant will verify that this is the same camera before saving.",
+        "data": {
+          "host": "Camera address",
+          "username": "Camera username",
+          "password": "Camera password"
+        }
+      },
+      "basic": {
+        "title": "Basic camera support",
+        "description": "The camera at **{host}** reported its spotlight status. Full controls are available for E871AB and E896AB. Continue to add basic spotlight controls and sensors for this unverified model, or cancel to check the camera address.",
+        "data": {
+          "name": "Camera name"
+        },
+        "data_description": {
+          "name": "Use a location you will recognize, such as Driveway or Back door."
+        }
+      }
+    },
+    "create_entry": {
+      "camera": "Open the camera’s device page to check Live view and sensors. To connect another camera, choose **Add entry** on the Lorex RPC Control integration page.",
+      "camera_talk": "**Set up Enhanced Two-Way Talk**\n\n{talk_status}\n\n1. Open **Live view** in the updated Home Assistant app or a browser using HTTPS. Wait for WebRTC to connect.\n2. Select **Start talking** and allow microphone access. Select **Stop talking** when finished.\n\nIf the button is missing, check that Home Assistant’s built-in go2rtc provider is available. [Two-way audio help](https://www.home-assistant.io/integrations/camera/#two-way-audio)\n\nOpen the camera’s device page to check Live view and sensors. To connect another camera, choose **Add entry** on the Lorex RPC Control integration page."
+    },
+    "error": {
+      "invalid_host": "Enter a valid IPv4 address or hostname with an optional HTTP port from 1 to 65535. Remove paths and login details.",
+      "empty_username": "Enter the camera’s local username.",
+      "empty_password": "Enter the camera’s local password.",
+      "host_in_use": "This address is already in use. Open the existing camera and choose Reconfigure to update its login.",
+      "invalid_auth": "The camera rejected the login. Check the username and password in the camera’s web interface.",
+      "cannot_connect": "Couldn’t verify the camera. Check that Home Assistant can reach its local HTTP address and that the account can read camera status.",
+      "wrong_camera": "The address belongs to a different camera. Check the address or add that camera as a new entry.",
+      "invalid_name": "Choose a camera name between 1 and 64 characters.",
+      "name_in_use": "Another Lorex camera already uses this name. Choose a different location or name."
+    },
+    "abort": {
+      "already_configured": "This camera is already connected. Use Reconfigure on the existing entry if the address has changed.",
+      "already_in_progress": "Setup is already open for this camera. Finish that setup first.",
+      "reauth_successful": "Camera login updated.",
+      "reconfigure_successful": "Camera connection updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Camera features",
+        "description": "Saving reloads this camera in Home Assistant. Existing live sessions may disconnect briefly.\n\n{talk_status}",
+        "data": {
+          "white_control": "White light and brightness",
+          "scene_controls": "Scene and image controls",
+          "use_substream": "Use the lower-resolution stream",
+          "standard_talk": "Enhanced Two-Way Talk",
+          "enable_siren": "Siren and duration controls",
+          "continuous_percent": "Estimated automatic brightness (%)"
+        },
+        "data_description": {
+          "white_control": "Add dimming and lighting presets. When disabled, Camera light controls the deterrence spotlight only.",
+          "scene_controls": "Show the scene, day/night image, infrared and Smart Illumination settings.",
+          "use_substream": "Use less bandwidth for Live view. Leave off for the main stream.",
+          "standard_talk": "Keeps the speaker free while you watch. Open Live view with WebRTC in the updated app or an HTTPS browser. Select Start talking and allow microphone access.",
+          "enable_siren": "Expose a siren that you and your automations can activate. Enabling this option is silent.",
+          "continuous_percent": "Used for the displayed brightness when the camera doesn’t report a level. This does not change the LEDs."
+        }
+      }
+    }
+  }
+}
