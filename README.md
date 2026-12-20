@@ -56,9 +56,21 @@ The camera option and the system-wide Labs feature are separate. Enabling the ca
 
 ## Change a camera later
 
-Open its integration entry. **Configure** changes features and the estimated brightness used for automatic illumination. Saving reloads that camera. **Reconfigure** updates the address or credentials while verifying the camera identity. Use a new entry for a replacement camera.
+Open its integration entry. **Configure → Camera features** changes features and the estimated brightness used for automatic illumination. Saving reloads that camera. **Reconfigure** updates the address or credentials while verifying the camera identity. Use a new entry for a replacement camera.
 
 Existing installations keep their settings. Previous per-entry text files remain fallbacks until you save explicit options. New installations need no text files.
+
+## Share a camera compatibility report
+
+Available from v2.26.4, including basic spotlight entries such as the E910AB. Update the integration, restart Core and keep your existing camera entry.
+
+1. Open **Settings → Devices & services → Lorex RPC Control**. Select **Configure** (gear) beside the camera.
+2. Choose **Compatibility report**. Optionally enable **Check video and two-way audio tracks** when the camera is idle. An RTSP description request can briefly reserve the speaker on some cameras.
+3. Submit and copy just the JSON in **Copy report**. Paste it into a plain text file named `compatibility.json` to share a file. Close the dialog. No automatic upload or options change occurs.
+
+The check uses the existing camera login for local reads. It never starts a stream or tests lights, audio playback or sirens. It lists recognized settings across profiles, brightness channel layouts, rule categories and media formats. It excludes raw responses, addresses, identifiers, credentials, rule names, coordinates, schedules and recordings. Unknown models appear as `other`. Share only the JSON, without screenshots, system diagnostics or logs.
+
+A speaker output suggests a possible control. Siren operation is untested. An advertised audio track cannot confirm working talk. Empty lists indicate no recognized values and `unavailable` indicates missing or unreadable data. This check does not enable extra controls.
 
 ## Troubleshooting
 

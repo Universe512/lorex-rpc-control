@@ -118,6 +118,13 @@
   "options": {
     "step": {
       "init": {
+        "title": "Camera options",
+        "menu_options": {
+          "features": "Camera features",
+          "compatibility": "Compatibility report"
+        }
+      },
+      "features": {
         "title": "Camera features",
         "description": "Saving reloads this camera in Home Assistant. Existing live sessions may disconnect briefly.\n\n{talk_status}",
         "data": {
@@ -136,7 +143,28 @@
           "enable_siren": "Expose a siren that you and your automations can activate. Enabling this option is silent.",
           "continuous_percent": "Used for the displayed brightness when the camera doesn’t report a level. This does not change the LEDs."
         }
+      },
+      "compatibility": {
+        "title": "Read-only compatibility check",
+        "description": "Submit to check this camera locally. No settings will change and no light, siren, stream or playback will start. Only recognized model and feature labels, channel counts and capability indicators are included. Nothing is uploaded.",
+        "data": {
+          "include_rtsp": "Check video and two-way audio tracks"
+        },
+        "data_description": {
+          "include_rtsp": "Optional. Requests a stream description only. Some cameras briefly reserve the speaker. Leave off during live viewing, talk or playback."
+        }
+      },
+      "report": {
+        "title": "Compatibility report",
+        "description": "Copy only the JSON below. Avoid screenshots and logs. Unavailable means no usable response. Observed settings do not prove that controls work. Close when done. This report is not saved.",
+        "data": {
+          "report": "Copy report"
+        }
       }
+    },
+    "abort": {
+      "report_closed": "Report closed. No settings were changed.",
+      "camera_unavailable": "Load the camera entry before running the check."
     }
   }
 }

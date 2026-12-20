@@ -1,5 +1,6 @@
 """Native Home Assistant onboarding and per-camera settings."""
 from ipaddress import IPv4Address
+import json
 import re
 
 import voluptuous as vol
@@ -9,6 +10,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
 from . import DOMAIN
+from .compatibility import collect
 from .brightness import CONTINUOUS_PERCENT, DEFAULT_PERCENT, WHITE_CONTROL
 from .rpc import Camera, CameraError, InvalidAuth, WHITE_FIELD, FILL_TYPES
 from .siren_settings import siren_enabled
@@ -81,6 +83,32 @@ def _features(values):
 
 class LightingOptions(config_entries.OptionsFlowWithReload):
     async def async_step_init(self, user_input=None):
+        return self.async_show_menu(step_id="init", menu_options=["features", "compatibility"])
+
+    async def async_step_compatibility(self, user_input=None):
+        if user_input is None:
+            return self.async_show_form(
+                step_id="compatibility",
+                data_schema=vol.Schema({vol.Required("include_rtsp", default=False): bool}),
+            )
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        if runtime is None:
+            return self.async_abort(reason="camera_unavailable")
+        report = await collect(runtime.camera, user_input["include_rtsp"])
+        return self.async_show_form(
+            step_id="report",
+            data_schema=vol.Schema({
+                vol.Optional("report", default=json.dumps(report, indent=2)):
+                    TextSelector(TextSelectorConfig(multiline=True)),
+            }),
+            last_step=True,
+        )
+
+    async def async_step_report(self, user_input=None):
+        # Never persist the report or treat the form as an options update.
+        return self.async_abort(reason="report_closed")
+
+    async def async_step_features(self, user_input=None):
         entry = self.config_entry
         if user_input is not None:
             return self.async_create_entry(title="", data={**entry.options, **user_input})
@@ -96,7 +124,7 @@ class LightingOptions(config_entries.OptionsFlowWithReload):
             vol.All(vol.Coerce(int), vol.Range(min=1, max=100))
         )
         return self.async_show_form(
-            step_id="init", data_schema=vol.Schema(fields),
+            step_id="features", data_schema=vol.Schema(fields),
             description_placeholders={"talk_status": talk_labs_status(self.hass) if "standard_talk" in fields else ""},
         )
 
