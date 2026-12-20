@@ -11,7 +11,16 @@ Connect a camera directly to Home Assistant over your local network. Each camera
 - Have the camera’s IPv4 address or hostname and its local web login ready. Check your router’s connected devices if you need the address.
 - Sign in to the **camera’s own web page** first. Use the same username and password in Home Assistant. A recorder’s address or cloud account may lead to a different device.
 - Home Assistant must be able to reach the camera over HTTP. Use a trusted local network. The integration uses unencrypted HTTP and RTSP. Keep the camera ports private and protect Home Assistant backups.
-- Full controls target the **E871AB** and **E896AB**. Other models that report compatible spotlight status can be added with basic controls. Their behavior is unverified.
+- The **E871AB** and **E896AB** have been tested on hardware. **E910AB support is experimental** and based on a compatibility report and simulated tests. Other RPC models need readable spotlight status. Features depend on the settings and media tracks the camera exposes.
+
+## Upgrade to 2.27.0
+
+Update in Marketplace or HACS and restart Home Assistant Core. **Keep your existing camera entry.** Each load checks the active profile, image settings and smart rules. For newly supported models the integration also reads the encoding settings and requests a stream description. No video or audio is played. The description request can briefly reserve a speaker on some cameras.
+
+- Previously basic entries with the original all-off defaults automatically gain detected lighting, scene and talk features. Existing camera and light IDs stay the same. Review automations targeting Camera light because On can now select Manual White and Colour. Disable **White light and brightness** to keep spotlight-only behavior.
+- Open **Configure → Camera features** to adjust available options. A compatible speaker track enables the warning player. Siren control remains opt-in on the E910AB and has not been verified on that model.
+- If controls are missing, close other camera sessions, check account permissions and reload the entry while the camera is idle. Use **Configure → Compatibility report** to share recognized capabilities. Automatic illumination can show unknown on uncalibrated models.
+- White brightness requires a single unambiguous NearLight, MiddleLight or FarLight channel. IR dimming supports one channel or two matching levels. Conflicting brightness values are never merged.
 
 ## Manual installation
 
@@ -33,10 +42,10 @@ For each additional camera, open **Lorex RPC Control** under **Devices & service
 | White light and brightness | Adds a dimmer, fill settings and lighting presets. With this off, Camera light operates the deterrence spotlight only. |
 | Scene and image controls | Adds scene selection, Day/Night image, IR settings and Smart delay. Some controls become available only in their matching mode. |
 | Lower-resolution stream | Uses the camera’s secondary stream to reduce bandwidth. The default is the main stream. |
-| Enhanced Two-Way Talk | Enabled by default on new E871AB and E896AB cameras. Keeps the camera speaker free while you watch. Follow the steps below to enable the microphone. |
+| Enhanced Two-Way Talk | Enabled by default when compatible talk support is detected. Keeps the camera speaker free while you watch. Follow the steps below to enable the microphone. |
 | Siren and duration | Adds the siren and its duration control. Off by default. Review existing automations that target all sirens before enabling it. |
 
-The first two settings start enabled when setup can read the active lighting and image settings. If the camera reports incomplete settings, check its account permissions and active profile before enabling these features. Video, warning playback and rule sensors depend on the model, camera configuration and network access. Setup does not test playback.
+Setup offers only features detected for this camera. Video, warning playback and rule sensors depend on the model, camera configuration and network access. Setup does not test playback.
 
 ## Set up Enhanced Two-Way Talk
 
@@ -62,7 +71,7 @@ Existing installations keep their settings. Previous per-entry text files remain
 
 ## Share a camera compatibility report
 
-Available from v2.26.4, including basic spotlight entries such as the E910AB. Update the integration, restart Core and keep your existing camera entry.
+Available from v2.26.4, including basic spotlight entries. Update the integration, restart Core and keep your existing camera entry.
 
 1. Open **Settings → Devices & services → Lorex RPC Control**. Select **Configure** (gear) beside the camera.
 2. Choose **Compatibility report**. Optionally enable **Check video and two-way audio tracks** when the camera is idle. An RTSP description request can briefly reserve the speaker on some cameras.

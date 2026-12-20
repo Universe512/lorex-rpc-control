@@ -36,8 +36,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         ("estimate_basis", "Illumination estimate basis", "mdi:information-outline"),
     ):
         entities.append(Diagnostic(entry, key, name, icon))
-    camera = getattr(entry.runtime_data, "camera", None)
-    if camera and camera.model == "E871AB":
+    if entry.runtime_data.capabilities.ir_channels == 2:
         entities.append(Diagnostic(entry, "ir_second_percent", "Saved IR brightness 2", "mdi:brightness-percent"))
     if getattr(entry.runtime_data, "standard_talk", False):
         entities.append(TalkStatus(entry, "talk_status"))

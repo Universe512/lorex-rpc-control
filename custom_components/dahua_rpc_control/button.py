@@ -6,8 +6,9 @@ from .entity import CameraEntity
 
 async def async_setup_entry(hass, entry, async_add_entities):
     if entry.runtime_data.white_control:
+        if entry.runtime_data.capabilities.smart:
+            async_add_entities([LightingPreset(entry, "smart_illumination", "Light · Smart mode", "Smart", "mdi:lightbulb-auto")])
         async_add_entities([
-            LightingPreset(entry, "smart_illumination", "Light · Smart mode", "Smart", "mdi:lightbulb-auto"),
             LightingPreset(entry, "dusk_to_dawn", "Light · Dusk to dawn", "Auto", "mdi:weather-sunset"),
             LightingPreset(entry, "auto_ir", "Light · Auto IR", "AutoIR", "mdi:weather-night"),
         ])

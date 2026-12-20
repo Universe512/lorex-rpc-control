@@ -10,10 +10,11 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .brightness import WHITE_CONTROL, estimate_illumination, white_matches
+from .capabilities import Capabilities, discover, upgrade_options
 from .detections import Detections, enabled_rules
 from .events import listen, reconcile
 from .talk import SplitTalk
-from .rpc import PROFILE_OPTIONS, Camera, CameraError, InvalidAuth, UnsupportedProfile
+from .rpc import LEGACY_MODELS, PROFILE_OPTIONS, Camera, CameraError, InvalidAuth, UnsupportedProfile
 
 DOMAIN = "dahua_rpc_control"
 PLATFORMS = ["light", "button", "sensor", "binary_sensor", "select", "siren", "number", "media_player", "camera"]
@@ -31,6 +32,7 @@ class Coordinator(DataUpdateCoordinator):
         self.profiles = {}
         self.white_control = entry.options.get(WHITE_CONTROL, False)
         self.profile_options = ()
+        self.capabilities = Capabilities()
         self.warning_player = None
         self.warning_changed = None
         self.talk_bridge = None
@@ -87,7 +89,7 @@ class Coordinator(DataUpdateCoordinator):
             except CameraError:
                 self._reset_off()
                 raise UpdateFailed("Cannot verify camera light status") from None
-            optional_errors = (CameraError, KeyError, TypeError, IndexError, AttributeError)
+            optional_errors = (CameraError, KeyError, TypeError, IndexError, AttributeError, ValueError)
             try:
                 diagnostic = await self.camera.diagnostics()
             except optional_errors:
@@ -319,6 +321,11 @@ class Coordinator(DataUpdateCoordinator):
                     scheme = current.get("configured_scheme")
                     if current.get("configured_profile") != index or scheme not in targets.values():
                         raise UnsupportedProfile()
+                    if (current.get("ir_mode") not in ("Off", "Auto", "Manual")
+                            or current.get("configured_mode") not in ("Off", "Auto", "Manual")
+                            or current.get("image_mode") not in ("Auto", "Colour", "B/W")
+                            or (choice == "Smart" and not current.get("smart_supported"))):
+                        raise UnsupportedProfile()
                     mode = current.get("configured_mode")
                     manual = scheme == "WhiteMode" and mode == "Manual"
                     saved = self._return_modes.get(index) if choice == "Restore" else None
@@ -471,13 +478,23 @@ async def async_setup_entry(hass, entry):
             hass.config_entries.async_update_entry(
                 entry, data=dict(entry.data, identity=coordinator.camera.identity)
             )
-        if (coordinator.camera.model in ("E896AB", "E871AB") and coordinator.camera.identity
-                and coordinator.camera.identity == entry.unique_id == entry.data.get("identity")
-                and await _entry_feature(
-                    hass, entry, "scene_controls", "dahua_rpc_control_profile_entries.txt"
-                )):
-            coordinator.profile_options = tuple(PROFILE_OPTIONS)
-        if coordinator.camera.identity and coordinator.camera.identity == entry.unique_id == entry.data.get("identity"):
+        camera = coordinator.camera
+        pinned = bool(camera.identity and camera.identity == entry.unique_id == entry.data.get("identity"))
+        if pinned:
+            caps = coordinator.capabilities = await discover(camera, coordinator.profiles)
+            camera.siren_capable = caps.siren
+            migrated = upgrade_options(entry, camera.model)
+            if migrated is not None:
+                hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, "capability_schema": 1}, options=migrated
+                )
+            auto = camera.model not in LEGACY_MODELS
+            coordinator.white_control = caps.white and entry.options.get(WHITE_CONTROL, auto) is True
+            if caps.scenes and ((auto and "scene_controls" not in entry.options)
+                                or await _entry_feature(
+                                    hass, entry, "scene_controls", "dahua_rpc_control_profile_entries.txt"
+                                )):
+                coordinator.profile_options = tuple(PROFILE_OPTIONS)
             try:
                 async with coordinator.camera.lock:
                     table = await coordinator.camera._table("VideoAnalyseRule")
@@ -486,12 +503,13 @@ async def async_setup_entry(hass, entry):
                     coordinator.detections = Detections(rules)
             except CameraError:
                 coordinator.logger.warning("Smart rules unavailable. Reload this camera to retry discovery.")
-        coordinator.standard_talk = await _entry_feature(
-            hass, entry, "standard_talk", "dahua_rpc_control_standard_talk.txt"
+        else:
+            coordinator.white_control = False
+        coordinator.standard_talk = coordinator.capabilities.talk and (
+            (camera.model not in LEGACY_MODELS and "standard_talk" not in entry.options)
+            or await _entry_feature(hass, entry, "standard_talk", "dahua_rpc_control_standard_talk.txt")
         )
-        if (coordinator.standard_talk and coordinator.camera.model in ("E896AB", "E871AB")
-                and coordinator.camera.identity
-                and coordinator.camera.identity == entry.unique_id == entry.data.get("identity")):
+        if coordinator.standard_talk:
             bridge = SplitTalk(coordinator.camera, int(bool(entry.options.get("use_substream"))),
                                coordinator.report_talk)
             try:

@@ -9,7 +9,10 @@ from .siren_settings import DURATION_OPTION, MAX_DURATION, configured_duration, 
 
 async def async_setup_entry(hass, entry, async_add_entities):
     if getattr(entry.runtime_data, "profile_options", ()):
-        async_add_entities([InfraredBrightness(entry), SmartDelay(entry, "smart_delay")])
+        if entry.runtime_data.capabilities.ir_channels:
+            async_add_entities([InfraredBrightness(entry)])
+        if entry.runtime_data.capabilities.delay:
+            async_add_entities([SmartDelay(entry, "smart_delay")])
     if getattr(entry.runtime_data, "white_control", False):
         async_add_entities([WhiteBrightness(entry, "manual_white_brightness")])
     if await siren_enabled(hass, entry):
@@ -56,7 +59,7 @@ class InfraredBrightness(SmartDelay):
 
     def __init__(self, entry):
         super().__init__(entry, self.key)
-        dual = self.coordinator.camera.model == "E871AB"
+        dual = self.coordinator.capabilities.ir_channels == 2
         self._attr_name = "IR brightness (both)" if dual else "IR brightness"
 
     @property

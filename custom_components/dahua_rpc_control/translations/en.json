@@ -42,12 +42,12 @@
           "scene_controls": "Show the scene, day/night image, infrared and Smart Illumination settings.",
           "use_substream": "Use less bandwidth for Live view. Leave off for the main stream.",
           "standard_talk": "Keeps the speaker free while you watch. Open Live view with WebRTC in the updated app or an HTTPS browser. Select Start talking and allow microphone access.",
-          "enable_siren": "Expose a siren that you and your automations can activate. Enabling this option is silent."
+          "enable_siren": "Off by default. The E910AB siren command is unverified. Check automations before enabling this option."
         }
       },
       "limited": {
         "title": "Name your camera",
-        "description": "Connected to **Lorex {model}** at **{host}**. We couldn’t read all the lighting and image settings. Those controls start off. You can enable them later after checking camera permissions.\n\n{talk_status}",
+        "description": "Connected to **Lorex {model}** at **{host}**. Only detected options are shown. Check camera permissions and reload to scan again.\n\n{talk_status}",
         "data": {
           "name": "Camera name",
           "white_control": "White light and brightness",
@@ -62,7 +62,7 @@
           "scene_controls": "Show the scene, day/night image, infrared and Smart Illumination settings.",
           "use_substream": "Use less bandwidth for Live view. Leave off for the main stream.",
           "standard_talk": "Keeps the speaker free while you watch. Open Live view with WebRTC in the updated app or an HTTPS browser. Select Start talking and allow microphone access.",
-          "enable_siren": "Expose a siren that you and your automations can activate. Enabling this option is silent."
+          "enable_siren": "Off by default. The E910AB siren command is unverified. Check automations before enabling this option."
         }
       },
       "reauth_confirm": {
@@ -84,7 +84,7 @@
       },
       "basic": {
         "title": "Basic camera support",
-        "description": "The camera at **{host}** reported its spotlight status. Full controls are available for E871AB and E896AB. Continue to add basic spotlight controls and sensors for this unverified model, or cancel to check the camera address.",
+        "description": "The camera at **{host}** reported spotlight status. No additional options were detected. Check camera permissions or continue with basic controls. Reload the entry to scan again.",
         "data": {
           "name": "Camera name"
         },
@@ -140,7 +140,7 @@
           "scene_controls": "Show the scene, day/night image, infrared and Smart Illumination settings.",
           "use_substream": "Use less bandwidth for Live view. Leave off for the main stream.",
           "standard_talk": "Keeps the speaker free while you watch. Open Live view with WebRTC in the updated app or an HTTPS browser. Select Start talking and allow microphone access.",
-          "enable_siren": "Expose a siren that you and your automations can activate. Enabling this option is silent.",
+          "enable_siren": "Off by default. The E910AB siren command is unverified. Check automations before enabling this option.",
           "continuous_percent": "Used for the displayed brightness when the camera doesn’t report a level. This does not change the LEDs."
         }
       },

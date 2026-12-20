@@ -10,9 +10,7 @@ from .entity import CameraEntity
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    device = entry.runtime_data.camera
-    if (device.model in ("E896AB", "E871AB") and device.identity
-            and device.identity == entry.unique_id == entry.data.get("identity")):
+    if entry.runtime_data.capabilities.video:
         async_add_entities([LiveFeed(entry)])
 
 
@@ -30,8 +28,9 @@ class LiveFeed(CameraEntity, Camera):
         Camera.__init__(self)
         CameraEntity.__init__(self, entry, "live_view")
         self._device = self.coordinator.camera
+        self._attr_camera_entity_capabilities = CameraEntityCapabilities(two_way_audio=self.coordinator.capabilities.talk)
         self._attr_model = self._device.model
-        self._subtype = 1 if entry.options.get("use_substream", False) else 0
+        self._subtype = 1 if self.coordinator.capabilities.substream and entry.options.get("use_substream", False) else 0
         self._digest = aiohttp.DigestAuthMiddleware(self._device.username, self._device.password)
         self._snapshot_lock = asyncio.Lock()
         self._snapshot_time = 0.0

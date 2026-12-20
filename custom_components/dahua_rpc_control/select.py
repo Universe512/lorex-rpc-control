@@ -7,15 +7,13 @@ from .entity import CameraEntity
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    camera = getattr(entry.runtime_data, "camera", None)
-    if (camera and camera.model in ("E896AB", "E871AB") and camera.identity
-            and camera.identity == entry.unique_id == entry.data.get("identity")):
+    if entry.runtime_data.capabilities.talk:
         async_add_entities([WarningPreset(entry, "warning_preset")])
     if getattr(entry.runtime_data, "profile_options", ()):
         async_add_entities([
             SceneProfile(entry, "scene_profile"),
             ImageMode(entry, "image_mode"),
-            InfraredMode(entry, "ir_mode_control"),
+            *([InfraredMode(entry, "ir_mode_control")] if entry.runtime_data.capabilities.ir else []),
         ])
     if entry.runtime_data.white_control:
         async_add_entities([
@@ -119,7 +117,10 @@ class FillMode(CameraEntity, SelectEntity):
     _attr_name = "Fill light"
     _attr_icon = "mdi:theme-light-dark"
     _schemes = {"White light": "WhiteMode", "IR": "InfraredMode", "Smart Illumination": "AIMode"}
-    _attr_options = list(_schemes)
+    @property
+    def options(self):
+        return [name for name, key in self._schemes.items()
+                if key != "AIMode" or self.coordinator.capabilities.smart]
 
     @property
     def current_option(self):
@@ -134,7 +135,7 @@ class FillMode(CameraEntity, SelectEntity):
         return super().available and self.current_option is not None
 
     async def async_select_option(self, option):
-        if not self.available or option not in self._schemes:
+        if not self.available or option not in self.options:
             raise HomeAssistantError("Fill light mode is unavailable for this profile")
         if option != self.current_option:
             await self.coordinator.fill_command(self._schemes[option])

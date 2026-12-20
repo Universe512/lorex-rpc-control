@@ -46,7 +46,7 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
             describe.assert_not_called()
         self.assertEqual(self.calls, [("CoaxialControlIO.getStatus", {"channel": 0})] + [
             ("configManager.getConfig", {"name": name}) for name in self.tables])
-        self.assertFalse(report["full_controls_listed"])
+        self.assertEqual(report["detection"], "automatic")
         self.assertEqual(report["model"], "E910AB")
         self.assertEqual(report["outputs"], ["WhiteLight", "Speaker"])
         lights = report["Lighting_V2"]

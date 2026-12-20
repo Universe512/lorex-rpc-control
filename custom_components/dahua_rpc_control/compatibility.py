@@ -4,7 +4,7 @@ from contextlib import suppress
 import re
 
 from .playback import Backchannel
-from .rpc import FILL_TYPES, IMAGE_MODES, IR_MODES, SCENES, WHITE_FIELD
+from .rpc import FILL_TYPES, IMAGE_MODES, IR_MODES, SCENES, LEGACY_MODELS
 
 
 def _rows(value):
@@ -107,8 +107,8 @@ async def _describe(camera):
 
 async def collect(camera, include_rtsp=False):
     """Only inspect the first channel. Missing evidence does not imply lack of support."""
-    model = next((m for m in (*WHITE_FIELD, "E910AB") if camera.model == m), "other")
-    report = {"format": 1, "model": model, "full_controls_listed": model in WHITE_FIELD,
+    model = next((m for m in (*LEGACY_MODELS, "E910AB") if camera.model == m), "other")
+    report = {"format": 2, "model": model, "detection": "automatic",
               "siren_activation": "not_tested", "rtsp": "not_requested"}
     tables = {
         "Lighting_V2": _lighting,

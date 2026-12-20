@@ -20,9 +20,7 @@ LOCAL = "media-source://media_source/local/lorex/"
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    camera = entry.runtime_data.camera
-    if (camera.model in ("E896AB", "E871AB") and camera.identity
-            and camera.identity == entry.unique_id == entry.data.get("identity")):
+    if entry.runtime_data.capabilities.talk:
         folder = hass.config.media_dirs.get("local")
         sources = await hass.async_add_executor_job(recordings, folder)
         async_add_entities([WarningPlayer(entry, folder, list(sources))])

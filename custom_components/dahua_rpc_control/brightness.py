@@ -41,8 +41,10 @@ def estimate_illumination(model, diagnostic, *, settled=False):
     """Provisional observations for these two models, never a power reading."""
     code = diagnostic.get("WhiteLightStatus")
     need = diagnostic.get("NeedFillLight")
-    if model not in ("E871AB", "E896AB") or type(code) is not int:
+    if type(code) is not int:
         return None
+    if model not in ("E871AB", "E896AB"):
+        return {3: True, 4: False}.get(code)
     if model == "E896AB":
         if code == 2:
             return False if settled else None

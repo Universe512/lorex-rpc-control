@@ -10,9 +10,10 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
 from . import DOMAIN
+from .capabilities import discover
 from .compatibility import collect
 from .brightness import CONTINUOUS_PERCENT, DEFAULT_PERCENT, WHITE_CONTROL
-from .rpc import Camera, CameraError, InvalidAuth, WHITE_FIELD, FILL_TYPES
+from .rpc import Camera, CameraError, InvalidAuth
 from .siren_settings import siren_enabled
 
 try:
@@ -21,8 +22,6 @@ try:
 except ImportError:  # Core versions without Labs or its feature registry
     async_is_preview_feature_enabled = None
     LABS_PREVIEW_FEATURES = {}
-
-FEATURES = (WHITE_CONTROL, "scene_controls", "use_substream", "standard_talk", "enable_siren")
 
 
 def talk_labs_status(hass):
@@ -72,13 +71,8 @@ def _credentials(values, *, address=True):
     return vol.Schema(fields)
 
 
-def _setup_defaults(model, lighting):
-    """Defaults for a new camera only. Existing entries retain their choices."""
-    return {WHITE_CONTROL: lighting, "scene_controls": lighting, "standard_talk": model in WHITE_FIELD}
-
-
-def _features(values):
-    return {vol.Required(key, default=values.get(key, False)): bool for key in FEATURES}
+def _features(values, caps):
+    return {vol.Required(key, default=values.get(key, False)): bool for key in caps.options}
 
 
 class LightingOptions(config_entries.OptionsFlowWithReload):
@@ -115,11 +109,12 @@ class LightingOptions(config_entries.OptionsFlowWithReload):
         values = dict(entry.options)
         runtime = getattr(entry, "runtime_data", None)
         if runtime is not None:
+            values.setdefault(WHITE_CONTROL, runtime.white_control)
             values.setdefault("scene_controls", bool(runtime.profile_options))
             values.setdefault("standard_talk", runtime.standard_talk)
             if "enable_siren" not in values:
                 values["enable_siren"] = await siren_enabled(self.hass, entry)
-        fields = _features(values) if runtime and runtime.camera.model in WHITE_FIELD else {}
+        fields = _features(values, runtime.capabilities) if runtime else {}
         fields[vol.Required(CONTINUOUS_PERCENT, default=values.get(CONTINUOUS_PERCENT, DEFAULT_PERCENT))] = (
             vol.All(vol.Coerce(int), vol.Range(min=1, max=100))
         )
@@ -170,24 +165,11 @@ class LorexFlow(config_entries.ConfigFlow, domain=DOMAIN):
             else:
                 await self.async_set_unique_id(camera.identity)
                 self._abort_if_unique_id_configured()
-                self._model = camera.model if isinstance(camera.model, str) and camera.model in WHITE_FIELD else None
-                self._lighting = False
-                if not self._model:
-                    # Keep the original basic spotlight path for other RPC models.
-                    self._connection = dict(data, identity=camera.identity)
-                    return {}
-                try:
-                    profile = await camera.profiles()
-                except (CameraError, KeyError, IndexError, TypeError, AttributeError, ValueError):
-                    pass  # A restricted account can still use the base entities.
-                else:
-                    self._lighting = (
-                        isinstance(profile, dict) and profile.get("configured_scheme") in FILL_TYPES
-                        and profile.get("configured_mode") in ("Manual", "Off", "Auto")
-                        and type(profile.get("configured_percent")) is int
-                        and profile.get("image_mode") in ("Auto", "Colour", "B/W")
-                    )
+                self._caps = await discover(camera)
+                self._model = camera.model if camera.model in ("E871AB", "E896AB", "E910AB") else "RPC camera"
             self._connection = dict(data, identity=camera.identity)
+            if not entry:
+                self._connection["capability_schema"] = 1
         except InvalidAuth:
             return {"base": "invalid_auth"}
         except (CameraError, OSError, TimeoutError):
@@ -207,7 +189,7 @@ class LorexFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_camera(self, user_input=None):
         errors = {}
-        defaults = _setup_defaults(self._model, self._lighting)
+        defaults = self._caps.defaults()
         name = ""
         if user_input is not None:
             name = user_input["name"].strip()
@@ -221,24 +203,24 @@ class LorexFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._async_abort_entries_match({"host": self._connection["host"]})
                 return self.async_create_entry(
                     title=name, data=self._connection,
-                    options={key: defaults.get(key, False) for key in FEATURES},
-                    description="camera_talk" if defaults["standard_talk"] else "camera",
+                    options={key: defaults.get(key, False) for key in self._caps.options},
+                    description="camera_talk" if defaults.get("standard_talk") else "camera",
                     description_placeholders=(
-                        {"talk_status": talk_labs_status(self.hass)} if defaults["standard_talk"] else {}
+                        {"talk_status": talk_labs_status(self.hass)} if defaults.get("standard_talk") else {}
                     ),
                 )
-        step = "camera" if self._lighting else "limited"
+        step = "camera" if self._caps.white else "limited"
         placeholders = {"host": self._connection["host"]}
-        if self._model:
+        if self._caps.options:
             placeholders["model"] = self._model
-            placeholders["talk_status"] = talk_labs_status(self.hass)
+            placeholders["talk_status"] = talk_labs_status(self.hass) if self._caps.talk else ""
         else:
             step = "basic"
         return self.async_show_form(
             step_id=step, errors=errors, description_placeholders=placeholders,
             data_schema=vol.Schema({
                 vol.Required("name", description={"suggested_value": name}): str,
-                **(_features(defaults) if self._model else {}),
+                **_features(defaults, self._caps),
             }),
         )
 

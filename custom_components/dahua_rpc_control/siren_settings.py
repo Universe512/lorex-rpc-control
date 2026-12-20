@@ -20,7 +20,7 @@ def _enabled(path, entry_id):
 
 async def siren_enabled(hass, entry):
     camera = entry.runtime_data.camera
-    if camera.model not in ("E896AB", "E871AB") or not camera.identity:
+    if not camera.siren_capable or not camera.identity:
         return False
     if not camera.identity == entry.unique_id == entry.data.get("identity"):
         return False

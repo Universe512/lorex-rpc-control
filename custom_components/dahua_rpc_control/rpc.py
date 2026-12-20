@@ -23,7 +23,7 @@ class UnsupportedProfile(CameraError):
     pass
 
 
-WHITE_FIELD = {"E896AB": "NearLight", "E871AB": "MiddleLight"}
+LEGACY_MODELS = ("E896AB", "E871AB")
 
 
 PROFILE_OPTIONS = {"Customized Scene": None, "Self-adaptive": 2, "Day": 0, "Night": 1}
@@ -69,7 +69,7 @@ def scheduled_index(plan, clock):
         return None
 
 
-def white_row(table, model, index):
+def white_row(table, index):
     """Resolve the white row and its model-specific brightness entry together."""
     try:
         if not isinstance(table, list) or len(table) != 1:
@@ -77,8 +77,10 @@ def white_row(table, model, index):
         rows = [r for r in table[0][index] if r.get("LightType") == "WhiteLight"]
         if len(rows) != 1 or rows[0]["Mode"] not in ("Off", "Manual", "Auto"):
             raise UnsupportedProfile()
-        field = WHITE_FIELD[model]
-        if any(rows[0].get(k) for k in ("NearLight", "MiddleLight", "FarLight") if k != field):
+        # Only one populated, unambiguous channel may be modified.
+        field, = [k for k in ("NearLight", "MiddleLight", "FarLight")
+                  if rows[0].get(k) not in (None, [])]
+        if not isinstance(rows[0][field], list):
             raise UnsupportedProfile()
         level, = rows[0][field]
         if type(level["Light"]) is not int or not 0 <= level["Light"] <= 100:
@@ -103,6 +105,7 @@ class Camera:
         self.lock = asyncio.Lock()
         self.identity = identity
         self.model = None
+        self.siren_capable = False
         self.video = None
         self.keepalive_at = None
         self.speaker = None
@@ -211,7 +214,7 @@ class Camera:
 
     async def set_siren(self, on):
         """Use the site's existing CGI speaker mapping. Never replay a start."""
-        if type(on) is not bool or not self.identity or self.model not in ("E896AB", "E871AB"):
+        if type(on) is not bool or not self.identity or not self.siren_capable:
             raise CameraError()
         auth = aiohttp.DigestAuthMiddleware(self.username, self.password)
         params = {"action": "control", "channel": "1", "info[0].Type": "2",
@@ -260,7 +263,7 @@ class Camera:
         if target not in PROFILE_OPTIONS:
             raise UnsupportedProfile()
         await self.status()
-        if self.model not in WHITE_FIELD or not self.identity:
+        if not self.identity:
             raise UnsupportedProfile()
         table = await self._table("VideoInMode")
         if not isinstance(table, list) or len(table) != 1 or not isinstance(table[0], dict):
@@ -313,7 +316,7 @@ class Camera:
         if target not in allowed:
             raise ValueError("Invalid fill light mode")
         await self.status()
-        if self.model not in WHITE_FIELD or not self.identity:
+        if not self.identity:
             raise UnsupportedProfile()
         index = await self._lighting_index(expected)
         try:
@@ -327,7 +330,7 @@ class Camera:
         if source == target:
             return
         lighting = await self._table("Lighting_V2")
-        white_row(lighting, self.model, index)
+        white_row(lighting, index)
         if target != "WhiteMode":
             kind = "InfraredLight" if target == "InfraredMode" else "AIMixLight"
             if sum(r.get("LightType") == kind for r in lighting[0][index]) != 1:
@@ -356,17 +359,18 @@ class Camera:
 
     async def _write_white(self, mode, percent, expected, scheme_type):
         await self.status()
-        if self.model not in WHITE_FIELD or not self.identity:
+        if not self.identity:
             raise UnsupportedProfile()
         index = await self._lighting_index(expected)
         try:
-            scheme = (await self._table("LightingScheme"))[0][index]
+            schemes, = await self._table("LightingScheme")
+            scheme = schemes[index]
             if scheme_type not in FILL_TYPES or scheme["LightingMode"] != scheme_type:
                 raise UnsupportedProfile()
-        except (IndexError, TypeError, KeyError):
+        except (IndexError, TypeError, KeyError, ValueError):
             raise UnsupportedProfile() from None
         table = await self._table("Lighting_V2")
-        white, level = white_row(table, self.model, index)
+        white, level = white_row(table, index)
         if white["Mode"] == mode and (percent is None or level["Light"] == percent):
             return
         white["Mode"] = mode
@@ -390,7 +394,7 @@ class Camera:
         if type(expected) is not int or not 0 <= expected < len(SCENES):
             raise UnsupportedProfile()
         await self.status()
-        if not self.identity or self.model not in WHITE_FIELD:
+        if not self.identity:
             raise UnsupportedProfile()
         index = await self._lighting_index(expected)
         try:
@@ -412,16 +416,18 @@ class Camera:
                 table = await self._table(name)
                 channel, = table
                 row, = [r for r in channel[index] if r["LightType"] == kind]
-                if smart and row["Mode"] == "Auto" and type(value) is int and 30 <= value <= 300:
+                if (smart and row["Mode"] == "Auto" and type(value) is int and 30 <= value <= 300
+                        and type(row.get("AIMixLightSwitchDelay")) is int
+                        and 30 <= row["AIMixLightSwitchDelay"] <= 300):
                     edits = [(row, "AIMixLightSwitchDelay", value)]
                 elif key == "ir_mode" and row["Mode"] in IR_MODES and value in IR_MODES:
                     edits = [(row, "Mode", value)]
                 elif (key == "ir_brightness" and row["Mode"] == "Manual"
                       and type(value) is int and 1 <= value <= 100):
                     levels = row["MiddleLight"]
-                    if not isinstance(levels, list) or len(levels) != (2 if self.model == "E871AB" else 1):
+                    if not isinstance(levels, list) or len(levels) not in (1, 2):
                         raise UnsupportedProfile()
-                    if any(type(v["Light"]) is not int or v["Light"] != levels[0]["Light"]
+                    if any(type(v["Light"]) is not int or not 0 <= v["Light"] <= 100 or v["Light"] != levels[0]["Light"]
                            for v in levels):
                         raise UnsupportedProfile()
                     edits = [(v, "Light", value) for v in levels]
@@ -441,10 +447,10 @@ class Camera:
 
     async def profiles(self):
 
-        scheme = (await self._table("LightingScheme"))[0]
+        scheme, = await self._table("LightingScheme")
         table = await self._table("Lighting_V2")
-        lighting = table[0]
-        mode = (await self._table("VideoInMode"))[0]
+        lighting, = table
+        mode, = await self._table("VideoInMode")
         result = {
             "scheme": [row.get("LightingMode") for row in scheme],
             "white_operation": [
@@ -464,14 +470,23 @@ class Camera:
                       scene_name=SCENE_LABELS[index],
                       scene_source="Camera schedule" if mode.get("Mode") == 3 else "Fixed selection")
         try:
-            image = (await self._table("VideoInDayNight"))[0][index]
+            images, = await self._table("VideoInDayNight")
+            plan = mode.get("TimeSectionV2")
+            if (isinstance(plan, list) and len(plan) == 12 and len(images) >= 3
+                    and all(images[i].get("Name") == SCENES[i] for i in range(3))):
+                result["scene_selector"] = True
+            image = images[index]
             if image.get("Name") == SCENES[index]:
                 result["image_mode"] = next((label for label, raw in IMAGE_MODES.items()
                                              if raw == image.get("Mode")), None)
-        except (CameraError, KeyError, TypeError, AttributeError, IndexError):
+        except (CameraError, KeyError, TypeError, AttributeError, IndexError, ValueError):
             pass
+        kinds = [row.get("LightType") for row in lighting[index]]
         for item in lighting[index]:
+            if kinds.count(item.get("LightType")) != 1:
+                continue
             if item.get("LightType") == "AIMixLight" and item.get("Mode") == "Auto":
+                result["smart_supported"] = True
                 delay = item.get("AIMixLightSwitchDelay")
                 if type(delay) is int and 30 <= delay <= 300:
                     result["smart_delay"] = delay
@@ -479,16 +494,17 @@ class Camera:
                 result["ir_mode"] = item.get("Mode")
                 levels = item.get("MiddleLight")
                 if isinstance(levels, list) and 1 <= len(levels) <= 2:
+                    result["ir_channels"] = len(levels)
                     for key, level in zip(("ir_percent", "ir_second_percent"), levels):
                         value = level.get("Light") if isinstance(level, dict) else None
                         if type(value) is int and 0 <= value <= 100:
                             result[key] = value
         first = result.get("ir_percent")
         if (first is not None and first >= 1 and
-                (self.model == "E896AB" or result.get("ir_second_percent") == first)):
+                (result.get("ir_channels") == 1 or result.get("ir_second_percent") == first)):
             result["ir_brightness"] = first
         try:
-            row, level = white_row(table, self.model, index)
+            row, level = white_row(table, index)
         except UnsupportedProfile:
             return result
         result.update(configured_mode=row["Mode"], configured_percent=level["Light"])
